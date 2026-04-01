@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | { read -r f; [[ -z \"$f\" ]] && exit 0; (echo \"$f\" | grep -qE '\\.bzl$' || basename \"$f\" | grep -qE '^(BUILD|BUILD\\.bazel|WORKSPACE|WORKSPACE\\.bazel|MODULE\\.bazel)$') && command -v buildifier >/dev/null 2>&1 && buildifier \"$f\" 2>/dev/null || true; }",
+            "statusMessage": "Formatando com buildifier..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git commit*)",
+            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; echo \"$cmd\" | grep -q 'git commit' || exit 0; command -v buildifier >/dev/null 2>&1 || exit 0; root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; changed=$(git -C \"$root\" diff --cached --name-only 2>/dev/null | grep -E '\\.bzl$|^(BUILD|BUILD\\.bazel|WORKSPACE|WORKSPACE\\.bazel|MODULE\\.bazel)$'); [[ -z \"$changed\" ]] && exit 0; echo \"$changed\" | while read -r f; do buildifier --lint=warn \"$root/$f\" 2>&1; done || true; }",
+            "statusMessage": "Verificando lint com buildifier..."
+          }
+        ]
+      }
+    ]
+  }
+}
